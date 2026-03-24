@@ -1,0 +1,193 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="K-Path">
+<meta name="theme-color" content="#1B4332">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<title>K-Path</title>
+<link href="https://fonts.googleapis.com/css2?family=Pretendard:wght@600;800&family=Black+Han+Sans&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+<style>
+:root {
+  --blue-oly: #0081C8; --red-oly: #EE334E; --purple-oly: #9A66E4; --yellow-oly: #FCB131;
+  --black: #081C15; --white: #FFFFFF; --green-900: #1B4332;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; width: 100%; height: 100dvh; background-color: var(--black); font-family: 'Pretendard', sans-serif; overflow: hidden; position: fixed; }
+
+/* 페이지 제어 */
+.page { position: absolute; top: 0; left: 0; width: 100%; height: 100%; display: none; flex-direction: column; background: var(--black); }
+.page.active { display: flex; z-index: 20; }
+
+/* 상단바 */
+.header-bar { height: 60px; display: flex; align-items: center; justify-content: space-between; padding: 0 20px; z-index: 100; position: absolute; top: 0; left: 0; right: 0; background: rgba(8, 28, 21, 0.6); backdrop-filter: blur(10px); }
+.header-title { font-family: 'Black Han Sans', sans-serif; font-size: 1.6rem; color: var(--yellow-oly); letter-spacing: 1px; }
+
+/* 4분할 레이아웃 */
+#homePage { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: 1fr 1fr; height: 100%; }
+.oly-item { display: flex; flex-direction: column; justify-content: center; align-items: center; cursor: pointer; color: rgba(0,0,0,0.85); transition: opacity 0.2s; }
+.oly-item:active { opacity: 0.8; }
+.oi-walking { background-color: var(--blue-oly); }
+.oi-hiking { background-color: var(--red-oly); }
+.oi-cycling { background-color: var(--purple-oly); }
+.oi-running { background-color: var(--yellow-oly); }
+
+/* SVG 픽토그램 스타일 */
+.oly-svg { width: 75px; height: 75px; margin-bottom: 12px; fill: rgba(0,0,0,0.85); filter: drop-shadow(0 2px 4px rgba(0,0,0,0.2)); }
+.oi-label { font-size: 1.5rem; font-weight: 800; }
+
+/* 중앙 누적 원 */
+.central-stats {
+  position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+  width: 150px; height: 150px; background: var(--black);
+  border: 6px solid var(--white); border-radius: 50%;
+  display: flex; flex-direction: column; justify-content: center; align-items: center;
+  z-index: 50; box-shadow: 0 0 40px rgba(0,0,0,0.6);
+}
+.cs-value { font-size: 1.9rem; font-weight: 800; color: var(--yellow-oly); }
+.cs-label { font-size: 0.75rem; color: #aaa; font-weight: 600; }
+
+/* 지도 화면 */
+#mapView { flex: 1; position: relative; margin-top: 60px; }
+#mainMap { width: 100%; height: 100%; background: #222; }
+.map-stats { position: absolute; top: 15px; left: 15px; right: 15px; z-index: 1000; background: rgba(255,255,255,0.92); padding: 15px; border-radius: 18px; display: flex; justify-content: space-around; color: #333; box-shadow: 0 4px 15px rgba(0,0,0,0.2); }
+.stat-v { font-weight: 800; font-size: 1.2rem; color: var(--green-900); }
+
+.map-controls { background: white; padding: 25px 20px; border-radius: 25px 25px 0 0; box-shadow: 0 -5px 20px rgba(0,0,0,0.1); }
+.btn-main { width: 100%; padding: 18px; border-radius: 16px; border: none; font-size: 1.3rem; font-weight: 800; color: white; cursor: pointer; transition: transform 0.1s; }
+.btn-main:active { transform: scale(0.98); }
+.btn-start { background: var(--green-900); }
+.btn-stop { background: var(--red-oly); }
+</style>
+</head>
+<body>
+
+<div class="app-container">
+    <div id="homePage" class="page active">
+        <div class="header-bar">
+            <div class="header-title">K-Path</div>
+            <div style="font-size: 1.5rem; display: flex; gap: 15px;"><span>📷</span><span>⚙️</span></div>
+        </div>
+
+        <div class="oly-item oi-walking" onclick="goToMap('walking')">
+            <svg class="oly-svg" viewBox="0 0 24 24"><path d="M13.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM9.8 8.9L7 23h2.1l1.8-8 2.1 2v6h2V15.5L13 13.5l.6-3c1.2 1.5 3.1 2.5 5.4 2.5V11c-2.1 0-3.9-1.3-4.5-3.2l-.7-3.4c-.2-.7-.9-1.2-1.7-1.2-.3 0-.6.1-.9.2L6 5.6V11h2V7.8L9.8 8.9z"/></svg>
+            <div class="oi-label">걷기</div>
+        </div>
+        <div class="oly-item oi-hiking" onclick="goToMap('hiking')">
+            <svg class="oly-svg" viewBox="0 0 24 24"><path d="M14 6c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM7 23h2l1.5-7.5L13 19v4h2v-5.5l-2.5-2.5.6-3c1.3 1.5 3.3 2.5 5.4 2.5v-2c-1.8 0-3.3-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.2L5 8.3V13h2V9.6l1.8-.7L7 23z"/></svg>
+            <div class="oi-label">등산</div>
+        </div>
+        <div class="oly-item oi-cycling" onclick="goToMap('cycling')">
+            <svg class="oly-svg" viewBox="0 0 24 24"><path d="M15.5 5.5c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zM5 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5zm13.8-9.3l-1-3.2c-.3-.8-1.1-1.3-1.9-1.1l-4.1 1.2c-.8.2-1.3 1.1-1.1 1.9l.5 1.5c-1.5.8-2.6 2.3-3 4.1h2.1c.3-1 .9-1.8 1.8-2.3l1.2 3.8h2.2l1.3-4.1 2.3.7.6-2.1-2.9-.9zM19 12c-2.8 0-5 2.2-5 5s2.2 5 5 5 5-2.2 5-5-2.2-5-5-5zm0 8.5c-1.9 0-3.5-1.6-3.5-3.5s1.6-3.5 3.5-3.5 3.5 1.6 3.5 3.5-1.6 3.5-3.5 3.5z"/></svg>
+            <div class="oi-label">자전거</div>
+        </div>
+        <div class="oly-item oi-running" onclick="goToMap('running')">
+            <svg class="oly-svg" viewBox="0 0 24 24"><path d="M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.2 1.5 3.1 2.5 5.4 2.5v-2c-2.1 0-3.9-1.3-4.5-3.2l-1-4.4c-.17-.71-.81-1.21-1.54-1.21-.31 0-.61.07-.89.21L5 8.12v4.88h2V9.45l2-.89-1.1 5.92-2.8 5.48 1.79.92 2.6-5.4z"/></svg>
+            <div class="oi-label">달리기</div>
+        </div>
+
+        <div class="central-stats">
+            <div class="cs-label">K-Path</div>
+            <div class="cs-value">0.0km</div>
+            <div style="font-size:0.8rem; font-weight:bold; margin-top:5px; color:white;">활동 0회</div>
+        </div>
+    </div>
+
+    <div id="mapPage" class="page">
+        <div id="mapView">
+            <div id="mainMap"></div>
+            <div class="map-stats">
+                <div style="text-align:center;"><div>거리</div><div id="statDist" class="stat-v">0.00km</div></div>
+                <div style="text-align:center;"><div>시간</div><div id="statTime" class="stat-v">00:00</div></div>
+                <div style="text-align:center;"><div>고도</div><div id="statAlt" class="stat-v">0m</div></div>
+            </div>
+        </div>
+        <div class="map-controls">
+            <button id="btnAction" class="btn-main btn-start" onclick="toggleTracking()">시작하기</button>
+            <div id="saveGroup" style="display:none; gap:12px; margin-top:10px;">
+                <button onclick="exportCSV()" style="flex:1; padding:15px; border-radius:12px; background:var(--green-900); color:white; border:none; font-weight:800; font-size:1.1rem;">CSV 저장</button>
+                <button onclick="location.reload()" style="flex:0.8; padding:15px; border-radius:12px; background:#f0f0f0; border:1px solid #ddd; font-weight:800;">초기화</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+let map = null, pathLine, trackPoints = [];
+let isTracking = false, watchId = null, startTime, timerInterval;
+
+function initMap() {
+    if (map) return;
+    map = L.map('mainMap', { zoomControl: false }).setView([37.5665, 126.9780], 15);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+    pathLine = L.polyline([], { color: '#EE334E', weight: 6 }).addTo(map);
+}
+
+function goToMap(mode) {
+    document.getElementById('homePage').classList.remove('active');
+    document.getElementById('homePage').style.display = 'none';
+    document.getElementById('mapPage').classList.add('active');
+    document.getElementById('mapPage').style.display = 'flex';
+    
+    setTimeout(() => {
+        initMap();
+        map.invalidateSize();
+    }, 300);
+}
+
+function toggleTracking() {
+    const btn = document.getElementById('btnAction');
+    if (!isTracking) {
+        isTracking = true;
+        btn.innerText = "중지하기";
+        btn.className = "btn-main btn-stop";
+        startTime = new Date();
+        trackPoints = [];
+        
+        watchId = navigator.geolocation.watchPosition(pos => {
+            const pt = { lat: pos.coords.latitude, lng: pos.coords.longitude, alt: Math.round(pos.coords.altitude || 0), time: new Date().toISOString() };
+            trackPoints.push(pt);
+            pathLine.addLatLng([pt.lat, pt.lng]);
+            map.panTo([pt.lat, pt.lng]);
+            document.getElementById('statDist').innerText = (trackPoints.length * 0.005).toFixed(2) + "km";
+            document.getElementById('statAlt').innerText = pt.alt + "m";
+        }, null, { enableHighAccuracy: true });
+
+        timerInterval = setInterval(() => {
+            const diff = Math.floor((new Date() - startTime) / 1000);
+            document.getElementById('statTime').innerText = Math.floor(diff/60).toString().padStart(2,'0') + ":" + (diff%60).toString().padStart(2,'0');
+        }, 1000);
+    } else {
+        stopTracking();
+    }
+}
+
+function stopTracking() {
+    isTracking = false;
+    clearInterval(timerInterval);
+    navigator.geolocation.clearWatch(watchId);
+    document.getElementById('btnAction').style.display = 'none';
+    document.getElementById('saveGroup').style.display = 'flex';
+}
+
+function exportCSV() {
+    if (trackPoints.length === 0) return;
+    let csv = "Time,Latitude,Longitude,Altitude\n";
+    trackPoints.forEach(p => csv += `${p.time},${p.lat},${p.lng},${p.alt}\n`);
+    const blob = new Blob(["\ufeff" + csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `K-Path_${new Date().getTime()}.csv`;
+    a.click();
+}
+</script>
+</body>
+</html>
